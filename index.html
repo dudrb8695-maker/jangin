@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>형별성능내역 자동 작성기</title>
+    <style>
+        :root {
+            --header-bg: #fce4ec;
+            --border-color: #333;
+        }
+        body { font-family: 'Malgun Gothic', sans-serif; padding: 20px; background-color: #f5f5f5; }
+        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); max-width: 1100px; margin: auto; }
+        
+        table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+        th, td { border: 1px solid var(--border-color); padding: 10px; text-align: center; }
+        .header-row { background-color: var(--header-bg); font-weight: bold; }
+
+        /* 입력창 스타일 */
+        input { width: 80%; border: 1px solid #ddd; text-align: center; padding: 6px; font-size: 14px; background-color: #fffde7; }
+        input:focus { outline: 2px solid #ff80ab; background-color: #fff; }
+        .readonly-input { background-color: #eee; border: 1px solid #ccc; cursor: not-allowed; }
+
+        /* 90도 돌려 그린 마감 상세도 (세로형 단면) */
+        .detail-view { width: 120px; height: 300px; margin: auto; border: 2px solid #000; display: flex; flex-direction: column; }
+        .layer { width: 100%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; border-bottom: 1px solid #000; overflow: hidden; }
+        
+        /* 해치 패턴 */
+        .h-finish { height: 40px; background: repeating-linear-gradient(45deg, #fff, #fff 5px, #999 5.5px, #999 6px); }
+        .h-insulation { height: 100px; background: radial-gradient(circle at 10px -5px, transparent 12px, #444 13px, #444 14px, transparent 15px); background-size: 20px 30px; background-color: #fff; }
+        .h-concrete { flex: 1; background-color: #e0e0e0; background-image: radial-gradient(#444 1px, transparent 1px), linear-gradient(45deg, transparent 45%, #666 45%, #666 55%, transparent 55%); background-size: 12px 12px, 20px 20px; border-bottom: none; }
+
+        /* 버튼 및 로그 */
+        .btn-save { background-color: #ff80ab; color: white; border: none; padding: 12px 25px; cursor: pointer; border-radius: 4px; font-weight: bold; width: 100%; font-size: 16px; }
+        .log-section { margin-top: 30px; border-top: 2px solid #ff80ab; padding-top: 20px; }
+        .log-item { background: #fff; padding: 15px; border: 1px solid #ddd; margin-bottom: 10px; border-left: 5px solid #ff80ab; }
+        .time-stamp { color: #888; font-size: 12px; display: block; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 style="text-align: center;">형별성능내역 작성 (자동 계산)</h2>
+    
+    <table id="mainTable">
+        <colgroup>
+            <col style="width: 60px;">
+            <col style="width: 160px;">
+            <col style="width: 180px;">
+            <col style="width: 120px;">
+            <col style="width: 120px;">
+            <col style="width: 120px;">
+            <col style="width: 150px;">
+        </colgroup>
+        <thead>
+            <tr class="header-row">
+                <th rowspan="2">부 위</th>
+                <th rowspan="2">부위별 마감상세</th>
+                <th rowspan="2">재 료</th>
+                <th>두 께 (d)</th>
+                <th>열전도율 (λ)</th>
+                <th>전도저항 (R)</th>
+                <th rowspan="2">비 고</th>
+            </tr>
+            <tr class="header-row">
+                <th>mm</th>
+                <th>W/m·K</th>
+                <th>㎡·K/W</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td rowspan="8" style="writing-mode: vertical-rl; font-weight: bold; background: #fafafa;">외벽(외기직접)</td>
+                <td rowspan="8">
+                    <!-- 돌려 그린 마감 상세 (세로 단면) -->
+                    <div style="font-size: 10px; margin-bottom: 5px;">[실외측]</div>
+                    <div class="detail-view">
+                        <div class="layer h-finish">마감재</div>
+                        <div class="layer h-insulation">단열재</div>
+                        <div class="layer h-concrete">콘크리트</div>
+                    </div>
+                    <div style="font-size: 10px; margin-top: 5px;">[실내측]</div>
+                </td>
+                <td style="background: #f1f1f1;">실외 표면 열전달저항</td>
+                <td>-</td>
+                <td>-</td>
+                <td><input type="number" id="r_out" value="0.043" oninput="calcAll()"></td>
+                <td>표준값(직접)</td>
+            </tr>
+            <tr class="calc-row">
+                <td>외장마감재</td>
+                <td><input type="number" class="thick" oninput="calcAll()"></td>
+                <td><input type="number" class="cond" oninput="calcAll()"></td>
+                <td><input type="number" class="resis readonly-input" readonly></td>
+                <td><input type="text" class="note"></td>
+            </tr>
+            <tr class="calc-row">
+                <td>단열재</td>
+                <td><input type="number" class="thick" oninput="calcAll()"></td>
+                <td><input type="number" class="cond" oninput="calcAll()"></td>
+                <td><input type="number" class="resis readonly-input" readonly></td>
+                <td><input type="text" class="note"></td>
+            </tr>
+            <tr class="calc-row">
+                <td>철근콘크리트</td>
+                <td><input type="number" class="thick" oninput="calcAll()"></td>
+                <td><input type="number" class="cond" oninput="calcAll()"></td>
+                <td><input type="number" class="resis readonly-input" readonly></td>
+                <td><input type="text" class="note"></td>
+            </tr>
+            <tr>
+                <td style="background: #f1f1f1;">실내 표면 열전달저항</td>
+                <td>-</td>
+                <td>-</td>
+                <td><input type="number" id="r_in" value="0.110" oninput="calcAll()"></td>
+                <td>표준값(벽체)</td>
+            </tr>
+            <tr class="header-row">
+                <td>총 합계</td>
+                <td id="totalThick">0</td>
+                <td>-</td>
+                <td id="totalResis">0.153</td>
+                <td>-</td>
+            </tr>
+            <tr>
+                <td colspan="2" class="header-row">적용 열관류율 (U)</td>
+                <td colspan="3" id="uValue" style="font-size: 18px; font-weight: bold; color: #d81b60;">-</td>
+                <td>W/㎡·K</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <button class="btn-save" onclick="saveLog()">내역서 기록 및 저장</button>
+
+    <div class="log-section">
+        <h3>시간별 작성 이력</h3>
+        <div id="logHistory"></div>
+    </div>
+</div>
+
+<script>
+    function calcAll() {
+        const rows = document.querySelectorAll('.calc-row');
+        let totalR = parseFloat(document.getElementById('r_out').value) || 0;
+        totalR += parseFloat(document.getElementById('r_in').value) || 0;
+        let totalD = 0;
+
+        rows.forEach(row => {
+            const d = parseFloat(row.querySelector('.thick').value) || 0; // mm
+            const lambda = parseFloat(row.querySelector('.cond').value) || 0; // W/mK
+            const resisInput = row.querySelector('.resis');
+
+            if (d > 0 && lambda > 0) {
+                // 저항 R = 두께(m) / 열전도율(lambda)
+                const r = (d / 1000) / lambda;
+                resisInput.value = r.toFixed(3);
+                totalR += r;
+                totalD += d;
+            } else {
+                resisInput.value = "";
+            }
+        });
+
+        document.getElementById('totalThick').innerText = totalD;
+        document.getElementById('totalResis').innerText = totalR.toFixed(3);
+        
+        if (totalR > 0) {
+            const uValue = 1 / totalR;
+            document.getElementById('uValue').innerText = uValue.toFixed(3);
+        }
+    }
+
+    function saveLog() {
+        const u = document.getElementById('uValue').innerText;
+        if (u === "-") { alert("수치를 먼저 입력해주세요."); return; }
+
+        const now = new Date();
+        const timeStr = now.toLocaleString();
+        const logHistory = document.getElementById('logHistory');
+        
+        const newItem = document.createElement('div');
+        newItem.className = 'log-item';
+        newItem.innerHTML = `
+            <span class="time-stamp">${timeStr}</span>
+            <strong>형별성능내역 저장됨</strong><br>
+            총 두께: ${document.getElementById('totalThick').innerText}mm / 
+            총 열저항: ${document.getElementById('totalResis').innerText}㎡·K/W / 
+            <span style="color: #d81b60;">최종 열관류율: ${u} W/㎡·K</span>
+        `;
+        
+        logHistory.insertBefore(newItem, logHistory.firstChild);
+        alert("기록이 저장되었습니다.");
+    }
+
+    // 초기 계산 실행
+    calcAll();
+</script>
+
+</body>
+</html>
